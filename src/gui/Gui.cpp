@@ -4,7 +4,7 @@ void Gui::create(GLFWwindow *glfw_window) {
     ImGui::CreateContext();
 
     ImGui_ImplGlfw_InitForOpenGL(glfw_window, true);
-    ImGui_ImplOpenGL3_Init("#version 330 core");
+    ImGui_ImplOpenGL3_Init("#version 430 core");
 
     ImGui::StyleColorsDark();
 }

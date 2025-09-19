@@ -15,15 +15,13 @@ Cube::Cube() {
         GLfloat x;
         GLfloat y;
         GLfloat z;
-        GLfloat texture_x;
-        GLfloat texture_y;
     };
 
     std::vector<vertex> vertex_buffer_data = {
-        {0, 0, 0, 0, 0},
-        {0, 1, 0, 0, 1},
-        {0, 0, 1, 1, 0},
-        {0, 1, 1, 1, 1},
+        {0, 0, 0},
+        {0, 1, 0},
+        {0, 0, 1},
+        {0, 1, 1},
     };
 
     triangle_count = (GLsizei) vertex_buffer_data.size();
@@ -31,9 +29,8 @@ Cube::Cube() {
     VertexBuffer cube_buffer{};
     cube_buffer.setData((GLsizeiptr) (vertex_buffer_data.size() * sizeof(vertex)), &vertex_buffer_data[0]);
 
-    cube_array.addAttributes(cube_buffer, {{3, GL_FLOAT, GL_FALSE}, {2, GL_FLOAT, GL_FALSE}}, 0);
-    cube_array.addAttributes(offset_buffer, {{3, GL_INT, GL_FALSE}, {1, GL_UNSIGNED_BYTE, GL_FALSE},
-                                             {1, GL_UNSIGNED_BYTE, GL_FALSE}, {4, GL_UNSIGNED_BYTE, GL_FALSE}}, 1);
+    cube_array.addAttributes(cube_buffer, {{3, GL_FLOAT, GL_FALSE}}, 0);
+    cube_array.addAttributes(offset_buffer, {{3, GL_INT, GL_FALSE}, {1, GL_UNSIGNED_BYTE, GL_FALSE}}, 1);
 }
 
 void Cube::setUniforms(float aspect_ratio, glm::vec3 camera_position, glm::vec3 camera_angle) const {
@@ -49,16 +46,15 @@ void Cube::setUniforms(float aspect_ratio, glm::vec3 camera_position, glm::vec3 
     glm::mat4 camera_matrix = perspective * camera_rotate * camera_translate;
 
     shader.setUniformMatrix4fv("u_camera", &camera_matrix[0][0]);
-    shader.setUniform3fv("u_position", &camera_position[0]);
 }
 
 void Cube::chunkToMesh(const Chunk &chunk, std::vector<offset> &mesh, const std::vector<Chunk> &chunks) {
     std::vector<offset> new_mesh{};
 
-    std::vector<Block> blocks((CHUNK_SIZE + 2) * (CHUNK_SIZE + 2) * (CHUNK_SIZE + 2), {1});
+    std::vector<Block> blocks((CHUNK_SIZE + 2) * (CHUNK_HEIGHT + 2) * (CHUNK_SIZE + 2), {1});
 
     for (int x = 0; x < CHUNK_SIZE; x++) {
-        for (int y = 0; y < CHUNK_SIZE; y++) {
+        for (int y = 0; y < CHUNK_HEIGHT; y++) {
             for (int z = 0; z < CHUNK_SIZE; z++) {
                 blocks[pos(x, y, z)] = chunk.get(x, y, z);
             }
@@ -87,9 +83,9 @@ void Cube::chunkToMesh(const Chunk &chunk, std::vector<offset> &mesh, const std:
                 int start_x = direction.x < 1 ? direction.x : CHUNK_SIZE;
                 int end_x = start_x + (direction.x == 0 ? CHUNK_SIZE : 1);
 
-                int get_y = -direction.y * CHUNK_SIZE;
-                int start_y = direction.y < 1 ? direction.y : CHUNK_SIZE;
-                int end_y = start_y + (direction.y == 0 ? CHUNK_SIZE : 1);
+                int get_y = -direction.y * CHUNK_HEIGHT;
+                int start_y = direction.y < 1 ? direction.y : CHUNK_HEIGHT;
+                int end_y = start_y + (direction.y == 0 ? CHUNK_HEIGHT : 1);
 
                 int get_z = -direction.z * CHUNK_SIZE;
                 int start_z = direction.z < 1 ? direction.z : CHUNK_SIZE;
@@ -107,118 +103,34 @@ void Cube::chunkToMesh(const Chunk &chunk, std::vector<offset> &mesh, const std:
     }
 
     for (int x = 0; x < CHUNK_SIZE; x++) {
-        for (int y = 0; y < CHUNK_SIZE; y++) {
+        for (int y = 0; y < CHUNK_HEIGHT; y++) {
             for (int z = 0; z < CHUNK_SIZE; z++) {
                 Block block = chunk.get(x, y, z);
 
                 if (block.id != 0) {
                     int x_offset = x + chunk.position.x * CHUNK_SIZE;
-                    int y_offset = y + chunk.position.y * CHUNK_SIZE;
+                    int y_offset = y + chunk.position.y * CHUNK_HEIGHT;
                     int z_offset = z + chunk.position.z * CHUNK_SIZE;
 
                     if (blocks[pos(x - 1, y, z)].id == 0) {
-                        bool n0 = blocks[pos(x - 1, y - 1, z    )].id != 0;
-                        bool p0 = blocks[pos(x - 1, y + 1, z    )].id != 0;
-                        bool n1 = blocks[pos(x - 1, y    , z - 1)].id != 0;
-                        bool p1 = blocks[pos(x - 1, y    , z + 1)].id != 0;
-                        bool nn = blocks[pos(x - 1, y - 1, z - 1)].id != 0;
-                        bool np = blocks[pos(x - 1, y - 1, z + 1)].id != 0;
-                        bool pn = blocks[pos(x - 1, y + 1, z - 1)].id != 0;
-                        bool pp = blocks[pos(x - 1, y + 1, z + 1)].id != 0;
-
-                        GLubyte occlusion_nn = n0 && n1 ? 3 : n0 + n1 + nn;
-                        GLubyte occlusion_np = n0 && p1 ? 3 : n0 + p1 + np;
-                        GLubyte occlusion_pn = p0 && n1 ? 3 : p0 + n1 + pn;
-                        GLubyte occlusion_pp = p0 && p1 ? 3 : p0 + p1 + pp;
-
-                        mesh.push_back({x_offset, y_offset, z_offset, 0, 0, occlusion_nn, occlusion_pn, occlusion_np, occlusion_pp});
+                        mesh.push_back({x_offset, y_offset, z_offset, 0});
                     }
                     if (blocks[pos(x + 1, y, z)].id == 0) {
-                        bool n0 = blocks[pos(x + 1, y - 1, z    )].id != 0;
-                        bool p0 = blocks[pos(x + 1, y + 1, z    )].id != 0;
-                        bool n1 = blocks[pos(x + 1, y    , z - 1)].id != 0;
-                        bool p1 = blocks[pos(x + 1, y    , z + 1)].id != 0;
-                        bool nn = blocks[pos(x + 1, y - 1, z - 1)].id != 0;
-                        bool np = blocks[pos(x + 1, y - 1, z + 1)].id != 0;
-                        bool pn = blocks[pos(x + 1, y + 1, z - 1)].id != 0;
-                        bool pp = blocks[pos(x + 1, y + 1, z + 1)].id != 0;
-
-                        GLubyte occlusion_nn = n0 && n1 ? 3 : n0 + n1 + nn;
-                        GLubyte occlusion_np = n0 && p1 ? 3 : n0 + p1 + np;
-                        GLubyte occlusion_pn = p0 && n1 ? 3 : p0 + n1 + pn;
-                        GLubyte occlusion_pp = p0 && p1 ? 3 : p0 + p1 + pp;
-
-                        mesh.push_back({x_offset, y_offset, z_offset, 1, 0, occlusion_np, occlusion_pp, occlusion_nn, occlusion_pn});
+                        mesh.push_back({x_offset, y_offset, z_offset, 1});
                     }
 
                     if (blocks[pos(x, y - 1, z)].id == 0) {
-                        bool n0 = blocks[pos(x - 1, y - 1, z    )].id != 0;
-                        bool p0 = blocks[pos(x + 1, y - 1, z    )].id != 0;
-                        bool n1 = blocks[pos(x    , y - 1, z - 1)].id != 0;
-                        bool p1 = blocks[pos(x    , y - 1, z + 1)].id != 0;
-                        bool nn = blocks[pos(x - 1, y - 1, z - 1)].id != 0;
-                        bool np = blocks[pos(x - 1, y - 1, z + 1)].id != 0;
-                        bool pn = blocks[pos(x + 1, y - 1, z - 1)].id != 0;
-                        bool pp = blocks[pos(x + 1, y - 1, z + 1)].id != 0;
-
-                        GLubyte occlusion_nn = n0 && n1 ? 3 : n0 + n1 + nn;
-                        GLubyte occlusion_np = n0 && p1 ? 3 : n0 + p1 + np;
-                        GLubyte occlusion_pn = p0 && n1 ? 3 : p0 + n1 + pn;
-                        GLubyte occlusion_pp = p0 && p1 ? 3 : p0 + p1 + pp;
-
-                        mesh.push_back({x_offset, y_offset, z_offset, 2, 2, occlusion_nn, occlusion_np, occlusion_pn, occlusion_pp});
+                        mesh.push_back({x_offset, y_offset, z_offset, 2});
                     }
                     if (blocks[pos(x, y + 1, z)].id == 0) {
-                        bool n0 = blocks[pos(x - 1, y + 1, z    )].id != 0;
-                        bool p0 = blocks[pos(x + 1, y + 1, z    )].id != 0;
-                        bool n1 = blocks[pos(x    , y + 1, z - 1)].id != 0;
-                        bool p1 = blocks[pos(x    , y + 1, z + 1)].id != 0;
-                        bool nn = blocks[pos(x - 1, y + 1, z - 1)].id != 0;
-                        bool np = blocks[pos(x - 1, y + 1, z + 1)].id != 0;
-                        bool pn = blocks[pos(x + 1, y + 1, z - 1)].id != 0;
-                        bool pp = blocks[pos(x + 1, y + 1, z + 1)].id != 0;
-
-                        GLubyte occlusion_nn = n0 && n1 ? 3 : n0 + n1 + nn;
-                        GLubyte occlusion_np = n0 && p1 ? 3 : n0 + p1 + np;
-                        GLubyte occlusion_pn = p0 && n1 ? 3 : p0 + n1 + pn;
-                        GLubyte occlusion_pp = p0 && p1 ? 3 : p0 + p1 + pp;
-
-                        mesh.push_back({x_offset, y_offset, z_offset, 3, 1, occlusion_np, occlusion_nn, occlusion_pp, occlusion_pn});
+                        mesh.push_back({x_offset, y_offset, z_offset, 3});
                     }
 
                     if (blocks[pos(x, y, z - 1)].id == 0) {
-                        bool n0 = blocks[pos(x - 1, y    , z - 1)].id != 0;
-                        bool p0 = blocks[pos(x + 1, y    , z - 1)].id != 0;
-                        bool n1 = blocks[pos(x    , y - 1, z - 1)].id != 0;
-                        bool p1 = blocks[pos(x    , y + 1, z - 1)].id != 0;
-                        bool nn = blocks[pos(x - 1, y - 1, z - 1)].id != 0;
-                        bool np = blocks[pos(x - 1, y + 1, z - 1)].id != 0;
-                        bool pn = blocks[pos(x + 1, y - 1, z - 1)].id != 0;
-                        bool pp = blocks[pos(x + 1, y + 1, z - 1)].id != 0;
-
-                        GLubyte occlusion_nn = n0 && n1 ? 3 : n0 + n1 + nn;
-                        GLubyte occlusion_np = n0 && p1 ? 3 : n0 + p1 + np;
-                        GLubyte occlusion_pn = p0 && n1 ? 3 : p0 + n1 + pn;
-                        GLubyte occlusion_pp = p0 && p1 ? 3 : p0 + p1 + pp;
-
-                        mesh.push_back({x_offset, y_offset, z_offset, 4, 0, occlusion_pn, occlusion_pp, occlusion_nn, occlusion_np});
+                        mesh.push_back({x_offset, y_offset, z_offset, 4});
                     }
                     if (blocks[pos(x, y, z + 1)].id == 0) {
-                        bool n0 = blocks[pos(x - 1, y    , z + 1)].id != 0;
-                        bool p0 = blocks[pos(x + 1, y    , z + 1)].id != 0;
-                        bool n1 = blocks[pos(x    , y - 1, z + 1)].id != 0;
-                        bool p1 = blocks[pos(x    , y + 1, z + 1)].id != 0;
-                        bool nn = blocks[pos(x - 1, y - 1, z + 1)].id != 0;
-                        bool np = blocks[pos(x - 1, y + 1, z + 1)].id != 0;
-                        bool pn = blocks[pos(x + 1, y - 1, z + 1)].id != 0;
-                        bool pp = blocks[pos(x + 1, y + 1, z + 1)].id != 0;
-
-                        GLubyte occlusion_nn = n0 && n1 ? 3 : n0 + n1 + nn;
-                        GLubyte occlusion_np = n0 && p1 ? 3 : n0 + p1 + np;
-                        GLubyte occlusion_pn = p0 && n1 ? 3 : p0 + n1 + pn;
-                        GLubyte occlusion_pp = p0 && p1 ? 3 : p0 + p1 + pp;
-
-                        mesh.push_back({x_offset, y_offset, z_offset, 5, 0, occlusion_nn, occlusion_np, occlusion_pn, occlusion_pp});
+                        mesh.push_back({x_offset, y_offset, z_offset, 5});
                     }
                 }
             }
@@ -237,7 +149,17 @@ void Cube::setMesh(std::vector<offset> &total_mesh) {
         offset_buffer.setData((GLsizeiptr) (total_mesh.size() * sizeof(offset)), &total_mesh[0]);
     }
 }
+uint32_t zOrderIndex(int x, int y, int z) {
+    uint32_t result = 0;
+    for (int i = 0; i < 6; ++i) { // Iterate for 6 bits (since 2^6 = 64 > 18)
+        result |= (static_cast<uint32_t>(x & (1 << i))) << (2 * i);
+        result |= (static_cast<uint32_t>(y & (1 << i))) << (2 * i + 1);
+        result |= (static_cast<uint32_t>(z & (1 << i))) << (2 * i + 2);
+    }
+    return result;
+}
 
 int Cube::pos(int block_x, int block_y, int block_z) {
-    return (block_x + 1) * (CHUNK_SIZE + 2) * (CHUNK_SIZE + 2) + (block_y + 1) * (CHUNK_SIZE + 2) + (block_z + 1);
+    // return zOrderIndex(block_x + 1, block_y + 1, block_z + 1);
+    return (block_x + 1) * (CHUNK_SIZE + 2) * (CHUNK_HEIGHT + 2) + (block_y + 1) * (CHUNK_SIZE + 2) + (block_z + 1);
 }

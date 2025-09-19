@@ -7,6 +7,7 @@
 #include "../../shader/Shader.hpp"
 #include "../../texture/Texture.hpp"
 #include "../../buffer/VertexArray.hpp"
+#include "../../buffer/UniformBuffer.hpp"
 #include "../../../world/chunk/Chunk.hpp"
 
 #pragma pack(push, 1)
@@ -15,17 +16,18 @@ struct offset {
     GLint y_offset;
     GLint z_offset;
     GLubyte face_index;
-    GLubyte texture_index;
-    GLubyte occlusion_nn;
-    GLubyte occlusion_np;
-    GLubyte occlusion_pn;
-    GLubyte occlusion_pp;
 };
 #pragma pack(pop)
 
 struct Mesh {
     Position position;
     std::vector<offset> mesh;
+};
+
+struct ChunkPos {
+    GLint x;
+    GLint y;
+    GLint z;
 };
 
 class Cube {
@@ -36,6 +38,8 @@ public:
     GLsizei triangle_count{};
     GLsizei instance_count{};
     VertexBuffer offset_buffer{};
+    UniformBuffer uniform_buffer{};
+    std::vector<ChunkPos> chunk_poses{};
 
     Cube();
 

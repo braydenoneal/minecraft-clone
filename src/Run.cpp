@@ -9,10 +9,6 @@
 #include "graphics/models/cube/Cube.hpp"
 #include "world/chunk/ChunkLoader.hpp"
 #include "physics/Physics.hpp"
-#include "physics/collision/Collision.hpp"
-#include "graphics/models/ui/Crosshair.hpp"
-#include "graphics/models/skybox/Skybox.hpp"
-#include "graphics/models/debug/BoundingBox.hpp"
 
 int main() {
     Window window{};
@@ -31,17 +27,11 @@ int main() {
     std::thread chunk_thread(&ChunkLoader::chunkLoop, &chunk_loader);
     chunk_thread.detach();
 
-    Collision collision{chunk_loader};
     std::mutex physics_lock{};
-    Physics physics{input, world_state, collision, physics_lock};
+    Physics physics{input, world_state, physics_lock};
 
     std::thread update_thread(&Physics::updateLoop, &physics);
     update_thread.detach();
-
-    Skybox skybox{};
-    Crosshair crosshair{};
-    bool render_bounding_box = false;
-    BoundingBox bounding_box{};
 
     while (!window.shouldClose()) {
         input.pollEvents();
@@ -53,55 +43,23 @@ int main() {
         physics_lock.unlock();
 
         {
-            std::unique_lock<std::mutex> unique_mesh_lock(mesh_lock, std::try_to_lock);
+            std::unique_lock unique_mesh_lock(mesh_lock, std::try_to_lock);
 
             if (unique_mesh_lock) {
                 cube.setMesh(mesh);
             }
         }
 
-        glDisable(GL_BLEND);
-        glDisable(GL_DEPTH_TEST);
-
-        skybox.shader.bind();
-        skybox.vertex_array.bind();
-        skybox.setUniforms(window.getAspectRatio(), world_state.camera_angle);
-        skybox.draw();
-        VertexArray::unbind();
-        Shader::unbind();
-
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_LESS);
-
-        cube.shader.bind();
-        cube.cube_array.bind();
-        cube.texture.bind();
-        cube.setUniforms(window.getAspectRatio(), world_state.camera_position, world_state.camera_angle);
-        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, cube.triangle_count, cube.instance_count);
-        Texture::unbind();
-        VertexArray::unbind();
-        Shader::unbind();
-
-        if (render_bounding_box) {
-            glLineWidth(4);
-
-            bounding_box.shader.bind();
-            bounding_box.vertex_array.bind();
-            bounding_box.setUniforms(window.getAspectRatio(), world_state.camera_angle);
-            bounding_box.draw();
+        {
+            cube.shader.bind();
+            cube.cube_array.bind();
+            cube.texture.bind();
+            cube.setUniforms(window.getAspectRatio(), world_state.camera_position, world_state.camera_angle);
+            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, cube.triangle_count, cube.instance_count);
+            Texture::unbind();
             VertexArray::unbind();
             Shader::unbind();
         }
-
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_ONE_MINUS_DST_COLOR, GL_ZERO);
-
-        crosshair.shader.bind();
-        crosshair.vertex_array.bind();
-        crosshair.setUniforms(window.getAspectRatio(), (float) window.getWidth());
-        crosshair.draw();
-        VertexArray::unbind();
-        Shader::unbind();
 
         Gui::newFrame();
         debug_screen.render();

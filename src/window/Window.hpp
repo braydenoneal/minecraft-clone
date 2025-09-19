@@ -31,5 +31,5 @@ private:
     int width{};
     int height{};
     bool maximized{true};
-    bool vsync_enabled{true};
+    bool vsync_enabled{false};
 };

@@ -35,6 +35,8 @@ add_executable(${PROJECT_NAME}
         src/graphics/buffer/VertexBuffer.hpp
         src/graphics/buffer/VertexArray.cpp
         src/graphics/buffer/VertexArray.hpp
+        src/graphics/buffer/UniformBuffer.cpp
+        src/graphics/buffer/UniformBuffer.hpp
         src/graphics/Graphics.cpp
         src/graphics/Graphics.hpp
         src/gui/Screen.hpp
@@ -50,14 +52,6 @@ add_executable(${PROJECT_NAME}
         src/world/chunk/ChunkLoader.hpp
         src/physics/Physics.cpp
         src/physics/Physics.hpp
-        src/graphics/models/ui/Crosshair.cpp
-        src/graphics/models/ui/Crosshair.hpp
-        src/graphics/models/skybox/Skybox.cpp
-        src/graphics/models/skybox/Skybox.hpp
-        src/physics/collision/Collision.cpp
-        src/physics/collision/Collision.hpp
-        src/graphics/models/debug/BoundingBox.cpp
-        src/graphics/models/debug/BoundingBox.hpp
 )
 
 include_directories(lib/glad/include)

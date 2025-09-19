@@ -13,6 +13,7 @@ void ChunkLoader::unloadMeshes(const std::vector<Position> &positions) {
         for (auto position: positions) {
             if (mesh.position == position) {
                 remove = false;
+                break;
             }
         }
 
@@ -43,6 +44,7 @@ void ChunkLoader::unloadChunks(const std::vector<Position> &positions) {
         for (auto position: positions) {
             if (chunk.position == position) {
                 remove = false;
+                break;
             }
         }
 
@@ -73,6 +75,7 @@ void ChunkLoader::unloadQueue(const std::vector<Position> &positions) {
         for (auto position: positions) {
             if (queue_position == position) {
                 remove = false;
+                break;
             }
         }
 
@@ -94,84 +97,87 @@ void ChunkLoader::unloadQueue(const std::vector<Position> &positions) {
     }
 }
 
-void ChunkLoader::setRenderQueue() {
-    int next_x_chunk = std::floor(camera_position.x / (float) CHUNK_SIZE);
-    int next_y_chunk = std::floor(camera_position.y / (float) CHUNK_SIZE);
-    int next_z_chunk = std::floor(camera_position.z / (float) CHUNK_SIZE);
+void ChunkLoader::setRenderQueue(const bool reload) {
+    int next_x_chunk = std::floor(camera_position.x / static_cast<float>(CHUNK_SIZE));
+    const int next_y_chunk = std::floor(camera_position.y / static_cast<float>(CHUNK_SIZE));
+    int next_z_chunk = std::floor(camera_position.z / static_cast<float>(CHUNK_SIZE));
 
-    if (next_x_chunk != x_chunk || next_z_chunk != z_chunk) {
-        x_chunk = next_x_chunk;
-        y_chunk = next_y_chunk;
-        z_chunk = next_z_chunk;
+    if (next_x_chunk == x_chunk && next_z_chunk == z_chunk && !reload) {
+        return;
+    }
 
-        std::vector<Position> mesh_positions{};
-        std::vector<Position> chunk_positions{};
+    x_chunk = next_x_chunk;
+    y_chunk = next_y_chunk;
+    z_chunk = next_z_chunk;
 
-        for (int x = x_chunk - radius - 2; x <= x_chunk + radius + 2; x++) {
-            for (int z = z_chunk - radius - 2; z <= z_chunk + radius + 2; z++) {
-                if (pow(x - x_chunk, 2) + pow(z - z_chunk, 2) < pow(radius + 1, 2)) {
+    std::vector<Position> mesh_positions{};
+    std::vector<Position> chunk_positions{};
+
+    for (int x = x_chunk - radius - 2; x <= x_chunk + radius + 2; x++) {
+        for (int z = z_chunk - radius - 2; z <= z_chunk + radius + 2; z++) {
+            if (const double location = pow(x - x_chunk, 2) + pow(z - z_chunk, 2); location < pow(radius + 4, 2)) {
+                chunk_positions.push_back({x, 0, z});
+
+                if (location < pow(radius + 1, 2)) {
                     mesh_positions.push_back({x, 0, z});
-                    mesh_positions.push_back({x, 1, z});
-                }
-                if (pow(x - x_chunk, 2) + pow(z - z_chunk, 2) < pow(radius + 4, 2)) {
-                    chunk_positions.push_back({x, 0, z});
-                    chunk_positions.push_back({x, 1, z});
                 }
             }
         }
+    }
 
-        unloadMeshes(mesh_positions);
-        unloadChunks(chunk_positions);
-        unloadQueue(mesh_positions);
+    unloadMeshes(mesh_positions);
+    unloadChunks(chunk_positions);
+    unloadQueue(mesh_positions);
 
-        std::deque<Position> previous_queue = queue;
+    std::deque<Position> previous_queue = queue;
 
-        for (auto position: mesh_positions) {
-            bool add_to_queue = true;
+    for (auto position: mesh_positions) {
+        bool add_to_queue = true;
 
-            for (auto &chunk: meshes) {
-                if (chunk.position == position) {
-                    add_to_queue = false;
-                }
-            }
-
-            for (auto &queue_position: previous_queue) {
-                if (queue_position == position) {
-                    add_to_queue = false;
-                }
-            }
-
-            if (add_to_queue) {
-                queue.push_back(position);
+        for (auto &mesh: meshes) {
+            if (mesh.position == position) {
+                add_to_queue = false;
             }
         }
 
-        for (auto position: chunk_positions) {
-            bool add_to_queue = true;
-
-            for (auto &chunk: meshes) {
-                if (chunk.position == position) {
-                    add_to_queue = false;
-                }
-            }
-
-            for (auto &queue_position: previous_queue) {
-                if (queue_position == position) {
-                    add_to_queue = false;
-                }
-            }
-
-            if (add_to_queue) {
-                chunks.emplace_back(position);
+        for (auto &queue_position: previous_queue) {
+            if (queue_position == position) {
+                add_to_queue = false;
             }
         }
 
-        std::sort(queue.begin(), queue.end(), QueueSorter(*this));
+        if (add_to_queue) {
+            queue.push_back(position);
+        }
+    }
+
+    std::sort(queue.begin(), queue.end(), QueueSorter(*this));
+
+    for (auto position: chunk_positions) {
+        bool add_to_chunks = true;
+
+        for (const auto &chunk: chunks) {
+            if (chunk.position == position) {
+                add_to_chunks = false;
+            }
+        }
+
+        next_x_chunk = std::floor(camera_position.x / static_cast<float>(CHUNK_SIZE));
+        next_z_chunk = std::floor(camera_position.z / static_cast<float>(CHUNK_SIZE));
+
+        if (x_chunk != next_x_chunk || z_chunk != next_z_chunk) {
+            setRenderQueue(true);
+            return;
+        }
+
+        if (add_to_chunks) {
+            chunks.emplace_back(position);
+        }
     }
 }
 
 void ChunkLoader::renderQueue() {
-    if (!queue.empty()) {
+    while (!queue.empty()) {
         Position position = queue.front();
 
         queue.pop_front();
@@ -190,13 +196,13 @@ void ChunkLoader::renderQueue() {
                     mesh_size += mesh.mesh.size();
                 }
 
-                std::unique_lock<std::mutex> mesh_unique_lock(mesh_lock);
+                std::unique_lock mesh_unique_lock(mesh_lock);
 
                 total_mesh.clear();
                 total_mesh.reserve(mesh_size);
 
-                for (const Mesh &mesh: meshes) {
-                    total_mesh.insert(total_mesh.end(), mesh.mesh.begin(), mesh.mesh.end());
+                for (const auto & [position, mesh] : meshes) {
+                    total_mesh.insert(total_mesh.end(), mesh.begin(), mesh.end());
                 }
             }
         }
@@ -205,37 +211,56 @@ void ChunkLoader::renderQueue() {
 
 void ChunkLoader::chunkLoop() {
     while (true) {
-        setRenderQueue();
+        setRenderQueue(false);
         renderQueue();
     }
-}
 
-Block ChunkLoader::getBlockAtPosition(glm::vec3 position) {
-    int chunk_x = std::floor(position.x / (float) CHUNK_SIZE);
-    int chunk_y = std::floor(position.y / (float) CHUNK_SIZE);
-    int chunk_z = std::floor(position.z / (float) CHUNK_SIZE);
-
-    for (const auto &chunk: chunks) {
-        if (chunk_x == chunk.position.x && chunk_y == chunk.position.y && chunk_z == chunk.position.z) {
-            int x = (int) std::floor(position.x) % CHUNK_SIZE;
-            int y = (int) std::floor(position.y) % CHUNK_SIZE;
-            int z = (int) std::floor(position.z) % CHUNK_SIZE;
-
-            if (x < 0) {
-                x += CHUNK_SIZE;
-            }
-            if (y < 0) {
-                y += CHUNK_SIZE;
-            }
-            if (z < 0) {
-                z += CHUNK_SIZE;
-            }
-
-            return chunk.get(x, y, z);
-        }
-    }
-
-    return {0};
+    /*
+    // for (int i = 0; i < 10000; i++) {
+    //     chunks.push_back(Chunk({x, 0, z}));
+    //
+    //     x += move_x;
+    //     z += move_z;
+    //     segment_passed++;
+    //
+    //     if (segment_passed != segment_length) {
+    //         continue;
+    //     }
+    //
+    //     segment_passed = 0;
+    //
+    //     const int temp = move_x;
+    //     move_x = -move_z;
+    //     move_z = temp;
+    //
+    //     if (move_z == 0) {
+    //         segment_length++;
+    //     }
+    // }
+    //
+    // for (const auto &chunk : chunks) {
+    //     std::vector<offset> new_mesh{};
+    //
+    //     Cube::chunkToMesh(chunk, new_mesh, chunks);
+    //
+    //     meshes.push_back({{x, 0, z}, new_mesh});
+    // }
+    //
+    // std::vector<offset>::size_type mesh_size = 0;
+    //
+    // for (const auto &[position, mesh]: meshes) {
+    //     mesh_size += mesh.size();
+    // }
+    //
+    // std::unique_lock mesh_unique_lock(mesh_lock);
+    //
+    // total_mesh.clear();
+    // total_mesh.reserve(mesh_size);
+    //
+    // for (const auto &[position, mesh] : meshes) {
+    //     total_mesh.insert(total_mesh.end(), mesh.begin(), mesh.end());
+    // }
+    */
 }
 
 ChunkLoader::QueueSorter::QueueSorter(ChunkLoader &chunk_loader_reference) : chunk_loader(chunk_loader_reference) {}

@@ -21,13 +21,11 @@ public:
 
     void unloadQueue(const std::vector<Position> &positions);
 
-    void setRenderQueue();
+    void setRenderQueue(bool reload);
 
     void renderQueue();
 
     void chunkLoop();
-
-    Block getBlockAtPosition(glm::vec3 position);
 
 private:
     glm::vec3 &camera_position;
@@ -36,9 +34,16 @@ private:
     int x_chunk{-1};
     int y_chunk{-1};
     int z_chunk{-1};
-    int radius = 12;
+    int radius = 16;
     std::mutex &mesh_lock;
     std::vector<offset> &total_mesh;
+
+    int move_x{1};
+    int move_z{0};
+    int segment_length{1};
+    int x{0};
+    int z{0};
+    int segment_passed{0};
 
     class QueueSorter {
     public:

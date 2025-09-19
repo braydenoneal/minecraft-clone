@@ -27,10 +27,10 @@ public:
 
     void setUniform1f(const GLchar *name, GLfloat value) const;
 
-private:
+    static GLuint compile_shader(const std::string &file_path, GLenum shader_type);
+
     GLuint id{};
 
+private:
     static std::string parse_shader(const std::string &file_path);
-
-    static GLuint compile_shader(const std::string &file_path, GLenum shader_type);
 };
